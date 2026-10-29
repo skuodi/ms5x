@@ -1,0 +1,32 @@
+name: Build
+permissions:
+  contents: write
+on:
+  push:
+    tags:
+      - v**
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+      
+      - name: Build Project
+        uses: threeal/cmake-action@v2.1.0
+        with: 
+          options: ENABLE_TESTING=1
+
+      - name: Test Project
+        uses: threeal/ctest-action@v1.1.0
+        with:
+          build-config: Debug
+
+      - name: Release Firmware
+        id: create_release
+        uses: softprops/action-gh-release@v3
