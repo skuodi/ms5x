@@ -6,8 +6,8 @@
 
 #include "ms5x.h"
 
-#define MS5X_VALID(h)     (h && h->write_func && h->read_func && h->delay_func && h->prom.crc_valid)
-#define MS5X_CFG_VALID(c) (c && c->write_func && c->read_func && (c->variant < BARO_UNKNOWN))
+#define MS5X_VALID(h)     (h && h->io_func && h->delay_func && h->prom.crc_valid)
+#define MS5X_CFG_VALID(c) (c && c->io_func && (c->variant < BARO_UNKNOWN))
 
 #define TWOPOW(x) ((x == 0 ? 1 : (uint64_t)2 << (x - 1)))
 
@@ -72,8 +72,7 @@ struct ms5x
 {
   void             *iface;         // Platform-specific SPI/I2C interface handle.
   int               addr;          // I2C address or SPI CS pin number.
-  ms5x_write_func_t write_func;    // SPI/I2C interface write function.
-  ms5x_read_func_t  read_func;     // SPI/I2C interface read function.
+  ms5x_io_func_t    io_func;       // SPI/I2C interface write-then-read function.
   ms5x_delay_func_t delay_func;    // Microsecond delay function.
   ms5x_baro_t       variant;       // Sensor model.
   ms5x_osr_t        temp_osr;      // Temperature oversampling ratio.
@@ -84,7 +83,7 @@ struct ms5x
   uint32_t          temp_raw;      // Last raw ADC value of temperature.
   uint32_t          pres_raw;      // Last raw ADC value of pressure.
 
-  uint8_t buf[3]; // Buffer for internal use
+  uint8_t buf[4]; // Buffer for internal use
 
   uint8_t q[8]; // First-order compensation exponents
 
@@ -128,13 +127,11 @@ static int _ms5x_read_conversion_result(ms5x_t sensor, uint32_t *result)
 {
   sensor->buf[0] = MS5X_CMD_ADC_READ;
 
-  if(sensor->write_func(sensor->iface, sensor->addr, &sensor->buf[0], 1) != 1)
-    return MS5X_FAIL;
-  if(sensor->read_func(sensor->iface, sensor->addr, &sensor->buf[0], 3) != 3)
+  if(sensor->io_func(sensor->iface, sensor->addr, &sensor->buf[0], 1, &sensor->buf[1], 3))
     return MS5X_FAIL;
 
-  *result = ((uint32_t)sensor->buf[0] << 16) | ((uint32_t)sensor->buf[1] << 8) |
-            ((uint32_t)sensor->buf[2] << 0);
+  *result = ((uint32_t)sensor->buf[1] << 16) | ((uint32_t)sensor->buf[2] << 8) |
+            ((uint32_t)sensor->buf[3] << 0);
 
   return MS5X_OK;
 }
@@ -286,8 +283,7 @@ ms5x_t ms5x_init(ms5x_init_conf_t *cfg, ms5x_t sensor)
 
   sensor->iface = cfg->iface;
   sensor->addr = cfg->addr;
-  sensor->write_func = cfg->write_func;
-  sensor->read_func = cfg->read_func;
+  sensor->io_func = cfg->io_func;
   sensor->delay_func = cfg->delay_func;
   sensor->variant = cfg->variant;
   sensor->temp_osr = cfg->temp_osr;
@@ -435,7 +431,7 @@ int ms5x_reset(ms5x_t sensor)
 {
   sensor->buf[0] = MS5X_CMD_RESET;
 
-  if(sensor->write_func(sensor->iface, sensor->addr, &sensor->buf[0], 1) != 1)
+  if(sensor->io_func(sensor->iface, sensor->addr, &sensor->buf[0], 1, NULL, 0))
     return MS5X_FAIL;
 
   if(sensor->delay_func)
@@ -450,9 +446,7 @@ int ms5x_verify_prom(ms5x_t sensor)
 
   for(sensor->buf[0] = MS5X_CMD_PROM_READ + ((i - 1) << 1); i; --i, sensor->buf[0] -= 2)
   {
-    if(sensor->write_func(sensor->iface, sensor->addr, &sensor->buf[0], 1) != 1)
-      return MS5X_FAIL;
-    if(sensor->read_func(sensor->iface, sensor->addr, &sensor->buf[1], 2) != 2)
+    if(sensor->io_func(sensor->iface, sensor->addr, &sensor->buf[0], 1, &sensor->buf[1], 2))
       return MS5X_FAIL;
     sensor->prom.c[i - 1] = (sensor->buf[1] << 8) | (sensor->buf[2] << 0);
   }
@@ -502,7 +496,7 @@ int ms5x_convert_temperature(ms5x_t sensor)
 {
   sensor->buf[0] = MS5X_CMD_CONVERT_D2 | sensor->temp_osr;
 
-  if(sensor->write_func(sensor->iface, sensor->addr, &sensor->buf[0], 1) != 1)
+  if(sensor->io_func(sensor->iface, sensor->addr, &sensor->buf[0], 1, NULL, 0))
     return MS5X_FAIL;
 
   sensor->conv_delay_us = osr_delay_us[sensor->temp_osr >> 1];
@@ -514,7 +508,7 @@ int ms5x_convert_pressure(ms5x_t sensor)
 {
   sensor->buf[0] = MS5X_CMD_CONVERT_D1 | sensor->pres_osr;
 
-  if(sensor->write_func(sensor->iface, sensor->addr, &sensor->buf[0], 1) != 1)
+  if(sensor->io_func(sensor->iface, sensor->addr, &sensor->buf[0], 1, NULL, 0))
     return MS5X_FAIL;
   sensor->conv_delay_us = osr_delay_us[sensor->pres_osr >> 1];
 

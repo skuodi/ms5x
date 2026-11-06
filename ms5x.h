@@ -106,29 +106,20 @@ extern "C"
 
   typedef struct ms5x *ms5x_t;
 
-  /// @brief            Writes data to the SPI/I2C interface.
+  /// @brief            Writes to then reads from the SPI/I2C interface.
   ///
   /// @param  iface     Platform-specific SPI/I2C interface handle
   /// @param  addr      I2C address or SPI CS pin number.
   /// @param  out       Buffer of data to be written to sensor.
-  /// @param  len       Number of bytes to write to sensor.
-  ///
-  /// @return           On success, number of bytes written.
-  /// @return           On fail, \e ms5x_err_t error code.
-  ///
-  typedef int (*ms5x_write_func_t)(void *iface, int addr, const uint8_t *out, size_t len);
-
-  /// @brief            Reads data from the SPI/I2C interface.
-  ///
-  /// @param  iface     Platform-specific SPI/I2C interface handle
-  /// @param  addr      I2C address or SPI CS pin number.
+  /// @param  out_len   Number of bytes to write to sensor.
   /// @param  in        Buffer to hold data read from sensor.
-  /// @param  len       Number of bytes to read from sensor.
+  /// @param  in_len    Number of bytes to read from sensor.
   ///
-  /// @return           On success, number of bytes read.
+  /// @return           On success, MS5X_OK.
   /// @return           On fail, \e ms5x_err_t error code.
   ///
-  typedef int (*ms5x_read_func_t)(void *iface, int addr, uint8_t *in, size_t len);
+  typedef int (*ms5x_io_func_t)(void *iface, int addr, const uint8_t *out, size_t out_len,
+                                uint8_t *in, size_t in_len);
 
   /// @brief            Microsecond delay function.
   typedef void (*ms5x_delay_func_t)(unsigned long us);
@@ -141,8 +132,7 @@ extern "C"
   {
     void             *iface;        // Platform-specific SPI/I2C interface handle.
     int               addr;         // I2C address or SPI CS pin number.
-    ms5x_write_func_t write_func;   // SPI/I2C interface write function.
-    ms5x_read_func_t  read_func;    // SPI/I2C interface read function.
+    ms5x_io_func_t    io_func;      // SPI/I2C interface write-then-read function.
     ms5x_delay_func_t delay_func;   // Microsecond delay function.
     ms5x_baro_t       variant;      // Sensor model.
     ms5x_osr_t        temp_osr;     // Temperature oversampling ratio.
@@ -156,9 +146,8 @@ extern "C"
   {
     void             *iface;         // Platform-specific SPI/I2C interface handle.
     int               addr;          // I2C address or SPI CS pin number.
-    ms5x_write_func_t write_func;    // SPI/I2C interface write function.
-    ms5x_read_func_t  read_func;     // SPI/I2C interface read function.
     ms5x_delay_func_t delay_func;    // Microsecond delay function.
+    ms5x_io_func_t    io_func;       // SPI/I2C interface write-then-read function.
     ms5x_baro_t       variant;       // Sensor model.
     ms5x_osr_t        temp_osr;      // Temperature oversampling ratio.
     ms5x_osr_t        pres_osr;      // Pressure oversampling ratio.
@@ -168,7 +157,7 @@ extern "C"
     uint32_t          temp_raw;      // Last raw ADC value of temperature.
     uint32_t          pres_raw;      // Last raw ADC value of pressure.
 
-    uint8_t buf[3]; // Buffer for internal use
+    uint8_t buf[4]; // Buffer for internal use
 
     uint8_t q[8]; // First-order compensation exponents
 

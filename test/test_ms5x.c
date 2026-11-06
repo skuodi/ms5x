@@ -31,8 +31,7 @@ int main(int argc, char const *argv[])
   ms5x_init_conf_t cfg = {
     .iface = &ms5x,
     .addr = ms5x.test_address,
-    .write_func = test_ms5x_write,
-    .read_func = test_ms5x_read,
+    .io_func = test_ms5x_write_then_read,
     .delay_func = test_ms5x_delay,
 
     .variant = ms5x.variant,

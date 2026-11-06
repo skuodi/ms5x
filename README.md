@@ -43,23 +43,39 @@ The hardware interface is abstracted away so that platform-specific I2C, SPI or 
 
 ## Porting
 
-Define the SPI/I2C interface functions for your platform. The `addr` argument may be used
-a as the I2C device address or as the SPI CS pin when multiple sensors share the same bus. 
+- Define the SPI/I2C interface function for your platform.
+
+```cpp
+  int my_ms5x_write_then_read_func(void *iface, int addr, const uint8_t *out, size_t out_len, uint8_t *in, size_t in_len)
+  {
+    ...
+  }
+```
+
+- This function writes `out_len` bytes from `out` to the sensor then
+  reads `in_len` bytes into `in` from the sensor.
+- An interface transaction may consist only of a write stage, or it may be a write followed by a read.
+- Read operations are always preceded by a write stage.
+- For SPI, a possible implementation is as follows:
+    1. pull the CS pin low
+    2. Write `out_len` bytes of `out`
+    3. If `in` is valid and `in_len` is greater than 0, read `in_len` bytes into `in`
+    4. pull the CS pin high
+
+- For I2C, a possible implementaion is as follows:
+    1. Generate a start condition with the RW bit set to W
+    2. Write `out_len` bytes of `out`
+    3. Generate a stop condition
+    4. If `in` is valid and `in_len` is greater than 0
+       1. Generate a start condition with the RW bit set to R
+       2. Read `in_len` bytes into `in`
+       3. Generate a stop condition
+
 The delay function is optional as it is only required if `ms5x_read_temperature_calculated()`
 or `ms5x_read_pressure_compensated()` will be called. Calling these two functions with the
 delay function undefined will result in a runtime crash.
 
 ```cpp
-
-  int my_ms5x_write_func(void *iface, int addr, const uint8_t *out, size_t len)
-  {
-    ...
-  }
-
-  int my_ms5x_read_func(void *iface, int addr, uint8_t *in, size_t len)
-  {
-    ...
-  }
 
   void my_ms5x_delay_func(unsigned long us)
   {
@@ -88,15 +104,13 @@ delay function undefined will result in a runtime crash.
 
 ```cpp
 
-  int my_ms5x_write_func(void *iface, int addr, const uint8_t *out, size_t len);
-  int my_ms5x_read_func(void *iface, int addr, uint8_t *in, size_t len);
+  int my_ms5x_write_then_read_func(void *iface, int addr, const uint8_t *out, size_t out_len, uint8_t *in, size_t in_len);
   void my_ms5x_delay_func(unsigned long us);
 
   ms5x_init_conf_t cfg = {
     .iface = &ms5x,
     .addr = 0x76, // I2C address or SPI CS pin
-    .write_func = my_ms5x_write_func,
-    .read_func = my_ms5x_read_func,
+    .io_func = my_ms5x_write_then_read_func,
     .delay_func = my_ms5x_delay_func,
 
     .variant = BARO_MS5611_01BA,

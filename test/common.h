@@ -26,11 +26,9 @@ typedef struct ms5x_mock
 /// @brief Initialize a mock sensor object based on provided arguments
 int test_ms5x_setup_common(int argc, char const *argv[], ms5x_mock_t *ms5x);
 
-/// @brief Dummy write function
-int test_ms5x_write(void *iface, int addr, const uint8_t *out, size_t len);
-
-/// @brief Dummy read function
-int test_ms5x_read(void *iface, int addr, uint8_t *in, size_t len);
+/// @brief Dummy write-then-read function
+int test_ms5x_write_then_read(void *iface, int addr, const uint8_t *out, size_t out_len,
+                              uint8_t *in, size_t in_len);
 
 /// @brief Dummy microsecond delay
 void test_ms5x_delay(unsigned long us);

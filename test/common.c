@@ -163,51 +163,51 @@ static uint8_t _crc4(const uint16_t prom[8])
   return crc >>= 12; // final 4-bit reminder is CRC code
 }
 
-int test_ms5x_write(void *iface, int addr, const uint8_t *out, size_t len)
-{
-  ms5x_mock_t *ms5x = (ms5x_mock_t *)iface;
-  if(addr != ms5x->addr)
-    return MS5X_ERR_NOT_FOUND;
-  ms5x->cmd = *out;
 
-  if(ms5x->cmd == MS5X_CMD_RESET)
-    memset(&ms5x->adc_result, 0, 3);
-  else if((ms5x->cmd & 0xF0) == MS5X_CMD_CONVERT_D1)
-  {
-    ms5x->adc_result[0] = ms5x->d1 >> 16;
-    ms5x->adc_result[1] = ms5x->d1 >> 8;
-    ms5x->adc_result[2] = ms5x->d1 >> 0;
-  }
-  else if((ms5x->cmd & 0xF0) == MS5X_CMD_CONVERT_D2)
-  {
-    ms5x->adc_result[0] = ms5x->d2 >> 16;
-    ms5x->adc_result[1] = ms5x->d2 >> 8;
-    ms5x->adc_result[2] = ms5x->d2 >> 0;
-  }
-
-  return 1;
-}
-
-int test_ms5x_read(void *iface, int addr, uint8_t *in, size_t len)
+int test_ms5x_write_then_read(void *iface, int addr, const uint8_t *out, size_t out_len,
+                              uint8_t *in, size_t in_len)
 {
   ms5x_mock_t *ms5x = (ms5x_mock_t *)iface;
   if(addr != ms5x->addr)
     return MS5X_ERR_NOT_FOUND;
 
-  switch(ms5x->cmd & 0xF0)
+  if(out && out_len)
   {
-  case MS5X_CMD_ADC_READ:
-    len = len < 3 ? len : 3;
-    memcpy(in, &ms5x->adc_result, len);
-    break;
-  case MS5X_CMD_PROM_READ:
-    len = len < sizeof(ms5x->prom) ? len : sizeof(ms5x->prom);
-    memcpy(in, &ms5x->prom[ms5x->cmd & 0x0F], len);
-    break;
-  default: len = 0; break;
+    ms5x->cmd = *out;
+
+    if(ms5x->cmd == MS5X_CMD_RESET)
+      memset(&ms5x->adc_result, 0, 3);
+    else if((ms5x->cmd & 0xF0) == MS5X_CMD_CONVERT_D1)
+    {
+      ms5x->adc_result[0] = ms5x->d1 >> 16;
+      ms5x->adc_result[1] = ms5x->d1 >> 8;
+      ms5x->adc_result[2] = ms5x->d1 >> 0;
+    }
+    else if((ms5x->cmd & 0xF0) == MS5X_CMD_CONVERT_D2)
+    {
+      ms5x->adc_result[0] = ms5x->d2 >> 16;
+      ms5x->adc_result[1] = ms5x->d2 >> 8;
+      ms5x->adc_result[2] = ms5x->d2 >> 0;
+    }
   }
 
-  return len;
+  if(in && in_len)
+  {
+    switch(ms5x->cmd & 0xF0)
+    {
+    case MS5X_CMD_ADC_READ:
+      in_len = in_len < 3 ? in_len : 3;
+      memcpy(in, &ms5x->adc_result, in_len);
+      break;
+    case MS5X_CMD_PROM_READ:
+      in_len = in_len < sizeof(ms5x->prom) ? in_len : sizeof(ms5x->prom);
+      memcpy(in, &ms5x->prom[ms5x->cmd & 0x0F], in_len);
+      break;
+    default: in_len = 0; break;
+    }
+  }
+
+  return MS5X_OK;
 }
 
 inline void test_ms5x_delay(unsigned long us)
