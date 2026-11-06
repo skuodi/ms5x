@@ -100,9 +100,12 @@ struct ms5x
 
 /// @brief  Calculate 4-bit CRC over the provided buffer.
 /// @return 4-bit CRC value
-static uint8_t _crc4(const uint16_t prom[8])
+static uint8_t _crc4(uint16_t prom[8])
 {
   uint16_t crc = 0;
+  uint16_t old_prom7 = prom[7];
+
+  prom[7] = 0xFF00 & prom[7];
 
   for(int cnt = 0; cnt < 16; cnt++) // operation is performed on bytes
   {                                 // choose LSB or MSB
@@ -119,6 +122,9 @@ static uint8_t _crc4(const uint16_t prom[8])
         crc = (crc << 1);
     }
   }
+
+  prom[7] = old_prom7;
+
   return crc >>= 12; // final 4-bit reminder is CRC code
 }
 
@@ -455,13 +461,11 @@ int ms5x_verify_prom(ms5x_t sensor)
   if(sensor->variant < BARO_MS5637)
   {
     sensor->prom.crc_valid = sensor->prom.c[7] & 0x000F;
-    sensor->prom.c[7] &= 0xFFF0;
   }
   else
   {
     sensor->prom.crc_valid = (sensor->prom.c[0] >> 12);
     sensor->prom.c[0] &= 0x0FFF;
-    sensor->prom.c[7] = 0;
   }
 
   // Compare calculated and received CRC.

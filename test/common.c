@@ -345,9 +345,9 @@ int test_ms5x_setup_common(int argc, char const *argv[], ms5x_mock_t *ms5x)
   crc = _crc4((const uint16_t *)(&test_data));
 
   if(ms5x->variant < BARO_MS5637_02BA)
-    ms5x->prom[15] |= crc;
+    ms5x->prom[15] = (ms5x->prom[15] & 0xF0) | (crc << 0);
   else
-    ms5x->prom[0] |= crc << 4;
+    ms5x->prom[0] = (ms5x->prom[0] & 0x0F) | (crc << 4);
 
   return 0;
 }
