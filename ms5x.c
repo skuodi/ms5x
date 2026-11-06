@@ -412,6 +412,7 @@ ms5x_t ms5x_init(ms5x_init_conf_t *cfg, ms5x_t sensor)
     MS8607_02BA_F1_EXP_INIT(sensor->q);
     MS8607_02BA_F2_EXP_INIT(sensor->r);
     break;
+  case BARO_UNKNOWN: break; // We should never get here because of the MS5X_CFG_VALID check.
   }
 
   return sensor;
